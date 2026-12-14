@@ -5,6 +5,8 @@ A reusable, one-command workflow that maps the **burn perimeter** and **burned a
 wildfire from free satellite imagery. You give it a fire name, a bounding box and two dates. It
 returns a GIS-ready perimeter polygon, burn-severity classes, maps, and an accuracy report.
 
+![Study fires, post-fire Sentinel-2 with official perimeters](docs/figures/00_overview_all_fires.jpg)
+
 | | |
 |---|---|
 | **Input** | Fire name, bounding box (lon/lat), ignition and containment dates |
@@ -235,3 +237,7 @@ python tests/test_all_methods_offline.py    # all methods (needs torch + terrato
 
 Team **AggiePride**, North Carolina A&T State University, ASPRS Student Chapter.
 Contact: Yadav Raj Ghimire ([@Yadav-Raj-Ghimire](https://github.com/Yadav-Raj-Ghimire))
+
+## License
+
+MIT, see [LICENSE](LICENSE).

@@ -4,6 +4,8 @@ Data-review figures for every fire (Sentinel-2 L2A, 20 m). Yellow dashed line = 
 
 ![All fires](00_overview_all_fires.jpg)
 
+> Note: the *Outputs* panels were made before the final cleaning and consensus step, so their acreages differ from the results table in the main README. Raw and Processing panels are current.
+
 Data inventory: [data_inventory.csv](data_inventory.csv)
 
 ## Panel key
