@@ -9,7 +9,7 @@ returns a GIS-ready perimeter polygon, burn-severity classes, maps, and an accur
 |---|---|
 | **Input** | Fire name, bounding box (lon/lat), ignition and containment dates |
 | **Data** | Sentinel-2 L2A (optical), Sentinel-1 RTC (radar), ESA WorldCover. All free, streamed from Microsoft Planetary Computer |
-| **Methods** | dNBR + Otsu (default, no training) · LightGBM · Prithvi-EO-2.0 (NASA/IBM foundation model) |
+| **Methods** | **dNBR + Prithvi consensus (default)** · dNBR + Otsu (no GPU, no training) · LightGBM · Prithvi-EO-2.0 zero-shot (NASA/IBM) |
 | **Output** | Perimeter (`.shp`, `.gpkg`, `.geojson`), acres by severity, 300 dpi maps, validation table |
 | **Runs on** | Windows / Linux / macOS, Python 3.11 (conda). GPU optional (Prithvi only) |
 
@@ -17,20 +17,36 @@ returns a GIS-ready perimeter polygon, burn-severity classes, maps, and an accur
 
 ## Results
 
-Validated against official perimeters. Every method uses the same cleaning steps and the same
-water mask.
+Validated against official NIFC perimeters. All methods use the same cleaning steps and the same
+water mask. IoU = overlap of our polygon with the official one (1.0 = identical).
 
-| Fire | Reference | dNBR + Otsu | LightGBM | Prithvi (zero-shot) |
-|---|---|---|---|---|
-| **Pine Gulch 2020**, Colorado (shrub, pinyon-juniper) | NIFC perimeter, 138,812 ac | **IoU 0.82**, F1 0.90, precision 0.998 | IoU 0.49 | IoU 0.93 ¹ |
-| **First Point 2026**, Florida (wetland, lakebed) | Reported 8,612 ac (no official polygon) | 10,252 ac | 8,333 ac | 10,129 ac |
+| Fire | Reference | dNBR + Otsu | LightGBM | Prithvi zero-shot | **Consensus (default)** |
+|---|---|---|---|---|---|
+| **Pine Gulch 2020**, CO (challenge fire) | NIFC perimeter | IoU 0.882 | 0.527 | 0.934 ¹ | **0.895** ¹ |
+| Lee 2025 (development fire) | NIFC perimeter | 0.508 | 0.517 | 0.953 | 0.832 |
+| Turner Gulch 2025 (development fire) | NIFC perimeter | 0.667 | 0.659 | 0.465 | 0.904 |
+| **First Point 2026**, FL (challenge fire) | Reported 8,612 ac (no official polygon) | 10,252 ac (+19%) | 7,314 ac | 10,129 ac | **8,460 ac (-1.8%)** |
 
-¹ Prithvi's public training set (HLS Burn Scars, US fires 2018–2021) may already include Pine
-Gulch. This score is being checked, and we do not claim it as an unseen-fire result until then.
+**Why the consensus is the default.** dNBR alone over-maps in some landscapes (Lee, Turner) and
+Prithvi alone fails on others (Turner). A pixel is called burned only when **both agree**, so each
+method's mistakes are removed by the other. Mean IoU on the three fires with official polygons:
+0.877 (consensus) versus 0.686 (dNBR) and 0.784 (Prithvi). Without a GPU the workflow falls back
+to dNBR + Otsu automatically.
 
-**Default method: dNBR + Otsu.** It needs no training data, works on any land cover, and gave
-almost no false burn on Pine Gulch (263 ac). The machine-learning methods are offered as
-options and are reported side by side.
+**Other metrics** (written to `05_validation/` for every fire): precision, recall, F1, acreage
+error, boundary F1 (40 m tolerance; strict, 0.14 to 0.36 for the consensus because official lines
+are hand-drawn and our pixels are 20 m), valid-pixel coverage and processing time.
+
+**Honest caveats**
+- ¹ Prithvi's public training set (HLS Burn Scars, US fires 2018-2021) includes a chip that overlaps
+  Pine Gulch. Pine Gulch scores for Prithvi and the consensus are therefore not unseen-fire results.
+- Lee and Turner were used to choose the cleaning and consensus rules, so they count as development
+  fires. A fire the team has never seen is the real test.
+- First Point has no official polygon yet; we compare acres only.
+- The LightGBM model was trained on 7 other fires and does not beat dNBR on the held-out fires. It is
+  kept for comparison only.
+
+Figures and perimeters: [docs/figures](docs/figures/README.md) and [docs/perimeters](docs/perimeters/README.md).
 
 ---
 
@@ -65,7 +81,9 @@ Options for `new`:
 ```bash
 python run.py all configs/pine_gulch_2020.yaml
 python run.py all configs/first_point_2026.yaml
-python run_all_methods.py        # dNBR vs LightGBM vs Prithvi, one comparison table
+python prithvi_run.py zeroshot configs/pine_gulch_2020.yaml configs/first_point_2026.yaml   # GPU env, see below
+python run.py all configs/pine_gulch_2020.yaml     # re-run: now uses the consensus
+python run_all_methods.py        # dNBR vs LightGBM vs Prithvi vs consensus, one comparison table
 ```
 
 ---
@@ -91,12 +109,14 @@ python run_all_methods.py        # dNBR vs LightGBM vs Prithvi, one comparison t
 | Cleaning | Patches < 50 ha removed; keeps the largest burn and patches within 1 km; fills holes | Produces one outer perimeter, like official NIFC perimeters |
 | Severity | USGS dNBR classes (low, moderate-low, moderate-high, high) | Standard reporting |
 
-**Machine-learning options**
-- **LightGBM**, trained on 7 other fires with official perimeters (Utah and south Florida),
-  scored with leave-one-fire-out: each fire is tested by a model that never saw it.
-  The challenge fires are never used for training.
-- **Prithvi-EO-2.0-300M BurnScars** (NASA/IBM), run in its own environment on a GPU. Used
-  zero-shot, and optionally fine-tuned on the same 7 training fires.
+**Methods**
+- **Consensus (default):** dNBR burn (with seed-and-grow) AND Prithvi probability >= 0.5, then the
+  same cleaning (patches within 1 km of the main burn are kept).
+- **dNBR + Otsu:** no training, no GPU. Used automatically when no Prithvi map exists.
+- **LightGBM:** trained on 7 other fires with official perimeters (Utah and south Florida), scored
+  with leave-one-fire-out. The challenge fires are never used for training.
+- **Prithvi-EO-2.0-300M BurnScars** (NASA/IBM): run in its own environment on a GPU, zero-shot.
+  A version fine-tuned on the 7 training fires scored the same as zero-shot, so it is not used.
 
 ---
 
@@ -143,13 +163,55 @@ docs/                  developer notes
 
 ---
 
-## ENVI integration
+## Trained models
 
-The workflow is being packaged as an **ENVI custom task** (ENVI 6.3, following NV5's
-[starter repository](https://github.com/envi-idl/2026-asprs-geochallenge)) so it runs from the
-ENVI Toolbox and from **ENVI Agent** in VS Code. The default dNBR method can also be rebuilt
-with ENVI's own tools (Band Math → Threshold → Sieve/Clump → Classification to Vector) as a
-cross-check.
+| File | What | Status |
+|---|---|---|
+| [`models/lgbm_training_fires.joblib`](models) | LightGBM trained on 7 NIFC fires (+ `.importance.csv`, `.lofo.csv`) | Included. Comparison method |
+| [`models/synth.joblib`](models) | Earlier LightGBM trained on synthetic fires (+ `.importance.csv`, `.lofo.csv`) | Included. Older, comparison only |
+| Prithvi-EO-2.0-300M BurnScars (`Prithvi_EO_V2_300M_BurnScars.pt`, 1.3 GB) | NASA/IBM weights used zero-shot | Not stored here (GitHub's 100 MB limit). Download below |
+| Prithvi fine-tuned on our 7 fires (1.3 GB) | Scored the same as zero-shot, not used | Not stored here (size). Recreate with `prithvi_run.py finetune` |
+
+`.joblib` files load with `joblib.load(path)` (scikit-learn / LightGBM, same package versions as
+`environment.yml`).
+
+**Get the Prithvi weights** (once, GPU environment `environment_prithvi.yml`):
+```bash
+conda env create -f environment_prithvi.yml && conda activate prithvi312
+python prithvi_run.py check          # tests the GPU and packages
+python prithvi_run.py zeroshot configs/pine_gulch_2020.yaml   # first run downloads the weights into models/prithvi/
+```
+Source: [ibm-nasa-geospatial/Prithvi-EO-2.0-300M-BurnScars](https://huggingface.co/ibm-nasa-geospatial/Prithvi-EO-2.0-300M-BurnScars).
+
+---
+
+## ENVI integration (ENVI 6.3 / IDL 9.3)
+
+Folder [`envi/`](envi/README_ENVI.md), built on NV5's
+[starter repository](https://github.com/envi-idl/2026-asprs-geochallenge). Two tools:
+
+| Tool | Input | Needs |
+|---|---|---|
+| **Burn Perimeter From Images** (`burn_from_images.pro`, `BurnPerimeterFromImages.task`) | Any pre-fire and post-fire image (Sentinel-2 or Landsat), optional official polygon and reported acres | ENVI only. No Python, no internet, no training |
+| **Full pipeline** (`burn_perimeter_task.pro`, `BurnPerimeter.task`) | The imagery downloaded by the Python step | ENVI + our Python environment. Adds LightGBM, Prithvi and the consensus |
+
+The two-image tool writes one output folder: NBR before and after, seasonal-corrected dNBR,
+severity classes, water mask, the burn perimeter shapefile, a map PNG (our line yellow, official
+line cyan) and a text summary with acres, IoU/F1 and warnings. See
+[envi/README_ENVI.md](envi/README_ENVI.md) for install and the ENVI Agent prompt.
+
+ENVI and Python agree on the same fires (IoU: Pine Gulch dNBR 0.884 in ENVI vs 0.882 in Python;
+First Point consensus 8,402 vs 8,460 acres).
+
+---
+
+## Limitations
+
+- Sentinel-2 is optical: heavy cloud or smoke in the post-fire window weakens the result (use `--sar`).
+- Fast-recovering wetlands and grass fade quickly; use a short `--post-days`.
+- Pre-fire and post-fire dates must be chosen well; the tool reports valid-pixel coverage so weak
+  inputs are visible.
+- Boundary accuracy is limited by the 20 m pixel size.
 
 ---
 
