@@ -242,6 +242,7 @@ python tests/test_all_methods_offline.py    # all methods (needs torch + terrato
 
 Team **AggiePride**, North Carolina A&T State University, ASPRS Student Chapter.
 Contact: Yadav Raj Ghimire ([@Yadav-Raj-Ghimire](https://github.com/Yadav-Raj-Ghimire))
+Shikha Chandel
 
 ## License
 
