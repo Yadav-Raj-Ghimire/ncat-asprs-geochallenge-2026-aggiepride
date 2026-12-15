@@ -3,32 +3,109 @@
   "base_class": "ENVITaskFromProcedure",
   "routine": "burn_from_images",
   "display_name": "Burn Perimeter From Images (AggiePride)",
-  "description": "Give a pre-fire and a post-fire image (Sentinel-2 or Landsat surface reflectance); get the burn perimeter polygon and burned acres. dNBR with seasonal correction, water mask, automatic (Otsu) threshold, seed-and-grow and cleaning (50 ha, largest burn, holes filled). No Python, no training, no internet. Team AggiePride, 2026 ASPRS GeoChallenge.",
+  "description": "Give a pre-fire and a post-fire image (Sentinel-2 or Landsat surface reflectance); get the burn perimeter polygon and burned acres. dNBR with seasonal correction, water mask, automatic (Otsu) threshold, seed-and-grow and cleaning (50 ha, largest burn, holes filled). Optionally compares with an official perimeter or reported acres and writes a map picture. No Python, no training, no internet. Team AggiePride, 2026 ASPRS GeoChallenge.",
   "schema": "envitask_3.3",
   "parameters": [
-    {"name": "PRE_RASTER", "display_name": "Pre-fire image", "type": "ENVIRaster",
-     "direction": "input", "required": true,
-     "description": "Image from before the fire (needs green, NIR, SWIR1 and SWIR2 bands)"},
-    {"name": "POST_RASTER", "display_name": "Post-fire image", "type": "ENVIRaster",
-     "direction": "input", "required": true,
-     "description": "Image from after the fire, same sensor; the pre-fire image is regridded to it"},
-    {"name": "MIN_HA", "display_name": "Smallest burn patch (ha)", "type": "Float",
-     "direction": "input", "required": false, "default": 50.0,
-     "description": "Burned patches smaller than this are removed as noise"},
-    {"name": "REFL_OFFSET", "display_name": "Reflectance offset", "type": "Float",
-     "direction": "input", "required": false, "default": 0.0,
-     "description": "Value to subtract first (1000 for raw Sentinel-2 L2A digital numbers from processing baseline 04.00, 2022 onwards; 0 otherwise)"},
-    {"name": "OUTPUT_RASTER_URI", "display_name": "Output perimeter raster", "type": "ENVIURI",
-     "direction": "input", "required": false, "auto_extension": ".dat",
-     "description": "Where to save the burned/unburned classification raster"},
-    {"name": "OUTPUT_VECTOR_URI", "display_name": "Output perimeter shapefile", "type": "ENVIURI",
-     "direction": "input", "required": false, "auto_extension": ".shp",
-     "description": "Where to save the perimeter polygon"},
-    {"name": "ACRES", "display_name": "Burned acres", "type": "Double",
-     "direction": "output", "required": false,
-     "description": "Area inside the burn perimeter, acres"},
-    {"name": "SUMMARY", "display_name": "Summary", "type": "String",
-     "direction": "output", "required": false,
-     "description": "Acres, threshold, usable pixels, output files and quality warnings"}
+    {
+      "name": "PRE_RASTER",
+      "display_name": "Pre-fire image",
+      "type": "ENVIRaster",
+      "direction": "input",
+      "required": true,
+      "description": "Image from before the fire (needs green, NIR, SWIR1 and SWIR2 bands)"
+    },
+    {
+      "name": "POST_RASTER",
+      "display_name": "Post-fire image",
+      "type": "ENVIRaster",
+      "direction": "input",
+      "required": true,
+      "description": "Image from after the fire, same sensor; the pre-fire image is regridded to it"
+    },
+    {
+      "name": "MIN_HA",
+      "display_name": "Smallest burn patch (ha)",
+      "type": "Float",
+      "direction": "input",
+      "required": false,
+      "default": 50.0,
+      "description": "Burned patches smaller than this are removed as noise"
+    },
+    {
+      "name": "REFL_OFFSET",
+      "display_name": "Reflectance offset",
+      "type": "Float",
+      "direction": "input",
+      "required": false,
+      "default": 0.0,
+      "description": "Value to subtract first (1000 for raw Sentinel-2 L2A digital numbers from processing baseline 04.00, 2022 onwards; 0 otherwise)"
+    },
+    {
+      "name": "REFERENCE_URI",
+      "display_name": "Official perimeter to compare (optional)",
+      "type": "ENVIURI",
+      "direction": "input",
+      "required": false,
+      "description": "Shapefile or GeoJSON of the official fire perimeter (e.g. NIFC). If given, the tool reports IoU, F1, precision, recall, missed and false acres, and draws it in cyan"
+    },
+    {
+      "name": "REPORTED_ACRES",
+      "display_name": "Reported fire size, acres (optional)",
+      "type": "Float",
+      "direction": "input",
+      "required": false,
+      "description": "Fire size from the incident report; the tool reports the % difference"
+    },
+    {
+      "name": "OUTPUT_RASTER_URI",
+      "display_name": "Output perimeter raster",
+      "type": "ENVIURI",
+      "direction": "input",
+      "required": false,
+      "auto_extension": ".dat",
+      "description": "Where to save the burned/unburned classification raster"
+    },
+    {
+      "name": "OUTPUT_VECTOR_URI",
+      "display_name": "Output perimeter shapefile",
+      "type": "ENVIURI",
+      "direction": "input",
+      "required": false,
+      "auto_extension": ".shp",
+      "description": "Where to save the perimeter polygon"
+    },
+    {
+      "name": "OUTPUT_PNG_URI",
+      "display_name": "Output map picture",
+      "type": "ENVIURI",
+      "direction": "input",
+      "required": false,
+      "auto_extension": ".png",
+      "description": "PNG picture: post-fire false colour with our perimeter (yellow) and the official one (cyan)"
+    },
+    {
+      "name": "ACRES",
+      "display_name": "Burned acres",
+      "type": "Double",
+      "direction": "output",
+      "required": false,
+      "description": "Area inside the burn perimeter, acres"
+    },
+    {
+      "name": "IOU",
+      "display_name": "IoU vs official perimeter",
+      "type": "Double",
+      "direction": "output",
+      "required": false,
+      "description": "Overlap with the official perimeter (1 = perfect); empty if none was given"
+    },
+    {
+      "name": "SUMMARY",
+      "display_name": "Summary",
+      "type": "String",
+      "direction": "output",
+      "required": false,
+      "description": "Acres, threshold, usable pixels, output files and quality warnings"
+    }
   ]
 }

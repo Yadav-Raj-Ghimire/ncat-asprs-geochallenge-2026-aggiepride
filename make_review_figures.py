@@ -59,7 +59,7 @@ WC = {10: ("Tree cover", "#006400"), 20: ("Shrubland", "#ffbb22"), 30: ("Grassla
 SEV = ["#1a9850", "#d9d9d9", "#fee08b", "#fdae61", "#f46d43", "#a50026"]
 SEV_NAMES = ["Regrowth", "Unburned", "Low", "Mod-low", "Mod-high", "High"]
 METHODS = [("dnbr", "dNBR + Otsu", "#00e5ff"), ("lgbm", "LightGBM", "#ff4dff"),
-           ("prithvi_zs", "Prithvi zero-shot", "#7CFC00"), ("prithvi_ft", "Prithvi fine-tuned", "#b388ff")]
+           ("prithvi_zs", "Prithvi zero-shot", "#7CFC00"), ("consensus", "Consensus", "#ffa500")]
 TITLES = {
     "raw": ["Sentinel-2 pre-fire (SWIR2-NIR-Red)", "Sentinel-2 post-fire (SWIR2-NIR-Red)",
             "Sentinel-2 pre-fire (true colour)", "Sentinel-2 post-fire (true colour)",
@@ -69,8 +69,8 @@ TITLES = {
                   "dNBR distribution", "Burn severity (USGS dNBR classes)",
                   "Permanent water mask (MNDWI)", "Training labels",
                   "Burned pixels (before cleaning)"],
-    "outputs": ["dNBR + Otsu", "LightGBM", "Prithvi-EO-2.0 zero-shot", "Prithvi-EO-2.0 fine-tuned",
-                "ENVI / IDL dNBR", "LightGBM probability", "Prithvi zero-shot probability",
+    "outputs": ["dNBR + Otsu", "LightGBM", "Prithvi-EO-2.0 zero-shot",
+                "Consensus (dNBR AND Prithvi)", "ENVI tool (dNBR)", "LightGBM probability", "Prithvi zero-shot probability",
                 "Official perimeter"],
 }
 CAPTIONS = {
@@ -85,7 +85,8 @@ CAPTIONS = {
                   "Training labels from the official perimeter (red burned, green unburned)",
                   "Burned pixels before cleaning (dNBR >= threshold)"],
     "outputs": ["dNBR + Otsu perimeter", "LightGBM perimeter", "Prithvi zero-shot perimeter",
-                "Prithvi fine-tuned perimeter", "ENVI/IDL dNBR perimeter (burn_dnbr_envi.pro)",
+                "Consensus perimeter: burned only where dNBR and Prithvi agree (default with GPU)",
+                "ENVI Toolbox tool perimeter (burn_from_images.pro, dNBR)",
                 "LightGBM probability of burned", "Prithvi zero-shot probability of burned",
                 "Official perimeter (yellow) over post-fire image"],
 }
@@ -167,11 +168,7 @@ def grid(n, cfg=None, stage=""):
     fig.get_layout_engine().set(w_pad=0.04, h_pad=0.06, wspace=0.03, hspace=0.04)
     for ax in axes.ravel():
         ax.set_xticks([]); ax.set_yticks([])
-    if cfg is not None:
-        fig.suptitle(f"{pretty(cfg['fire_id'])}  |  {stage}", fontsize=10, fontweight="bold",
-                     x=0.01, ha="left")
-        fig.text(0.99, 0.995, f"Pre-fire {cfg.get('pre_dates', '')}   Post-fire "
-                 f"{cfg.get('post_dates', '')}", ha="right", va="top", fontsize=7, color="#444")
+    # no figure title in the image (titles go in the caption, see captions.txt)
     return fig, axes.ravel()
 
 
@@ -370,17 +367,27 @@ def fig_outputs(cfg, p, out, croot):
     img, ext, crs = fc
     ref = reference(cfg, crs)
     fid, T = cfg["fire_id"], TITLES["outputs"]
-    fig, ax = grid(8, cfg, "Burn perimeter by method")
+    fig, ax = grid(8, cfg)
     handles, any_out = [], False
 
     def acres_tag(a, ac):
         a.text(0.97, 0.04, f"{ac:,.0f} acres", transform=a.transAxes, ha="right", va="bottom",
                fontsize=6.5, path_effects=[pe.withStroke(linewidth=2, foreground="w")])
 
+    main_method = None
+    if (p["root"] / "run_summary.json").exists():
+        main_method = json.load(open(p["root"] / "run_summary.json")).get("method")
+    v = p["validation"]
+    where = {   # newest first: today's run (compare/, perimeter/), then run_all_methods (methods/)
+        "dnbr": [v / "compare" / f"{fid}_dnbr_perimeter.gpkg", v / "methods" / f"{fid}_dnbr_perimeter.gpkg"],
+        "lgbm": [v / "methods" / f"{fid}_lgbm_perimeter.gpkg"],
+        "prithvi_zs": [v / "compare" / f"{fid}_prithvi_perimeter.gpkg",
+                       v / "methods" / f"{fid}_prithvi_zs_perimeter.gpkg"],
+        "consensus": ([p["perimeter"] / f"{fid}_perimeter.gpkg"] if main_method == "consensus" else [])
+                     + [v / "methods" / f"{fid}_consensus_perimeter.gpkg"],
+    }
     for i, (key, label, col) in enumerate(METHODS):
-        f = p["validation"] / "methods" / f"{fid}_{key}_perimeter.gpkg"
-        if key == "dnbr" and not f.exists():
-            f = p["perimeter"] / f"{fid}_perimeter.gpkg"
+        f = next((c for c in where[key] if c.exists()), where[key][0] if where[key] else Path("-"))
         if f.exists():
             g = gpd.read_file(f).to_crs(crs)
             panel(ax[i], i, T[i], img, ext, ref)
@@ -394,21 +401,24 @@ def fig_outputs(cfg, p, out, croot):
         else:
             panel(ax[i], i, T[i], empty="Method not run")
     envi = None
-    if croot is not None:
+    runs = sorted(p["raw"].glob("AggiePride_burn_*/09_burn_perimeter.dat"))   # ENVI Toolbox tool
+    if runs:
+        envi = read(runs[-1], [1])
+    elif croot is not None:   # older ENVI script
         envi = read(croot / "03_envi_workflows" / "outputs" / fid / "burn_perimeter_envi.tif", [1])
     if envi is not None:
         panel(ax[4], 4, T[4], img, ext, ref)
         m = np.nan_to_num(envi[0][0])
         ax[4].contour(np.linspace(envi[1][0], envi[1][1], m.shape[1]),
                       np.linspace(envi[1][3], envi[1][2], m.shape[0]), m,
-                      levels=[0.5], colors="#ff8c00", linewidths=0.9)
+                      levels=[0.5], colors="#1e90ff", linewidths=0.9)
         ax[4].set_xlim(ext[0], ext[1]); ax[4].set_ylim(ext[2], ext[3])
         acres_tag(ax[4], float((envi[0][0] > 0.5).sum()) * abs(
             (envi[1][1] - envi[1][0]) * (envi[1][3] - envi[1][2]) / m.size) / 4046.86)
-        handles.append(Line2D([], [], color="#ff8c00", lw=1.4, label="ENVI / IDL dNBR"))
+        handles.append(Line2D([], [], color="#1e90ff", lw=1.4, label="ENVI tool"))
         any_out = True
     else:
-        panel(ax[4], 4, T[4], empty="ENVI script not run")
+        panel(ax[4], 4, T[4], empty="ENVI tool not run")
     for i, name in ((5, "burn_probability.tif"), (6, "prithvi_probability.tif")):
         r = read(p["prediction"] / name, [1])
         panel(ax[i], i, T[i], None if r is None else r[0][0], ext if r is None else r[1], ref,
@@ -466,8 +476,6 @@ def overview(rows, cfgs, out):
     if not fires:
         return
     fig, ax = grid(len(fires))
-    fig.suptitle("Study fires  |  post-fire Sentinel-2 (SWIR2-NIR-Red)", fontsize=10,
-                 fontweight="bold", x=0.01, ha="left")
     for i, (c, p) in enumerate(fires):
         fc = s2_rgb(p["raw"] / "s2_post.tif", ["B12", "B08", "B04"])
         role = "test" if c.get("_role") == "test" else "training"

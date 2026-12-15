@@ -25,7 +25,7 @@ water mask. IoU = overlap of our polygon with the official one (1.0 = identical)
 | Fire | Reference | dNBR + Otsu | LightGBM | Prithvi zero-shot | **Consensus (GPU)** |
 |---|---|---|---|---|---|
 | **Pine Gulch 2020**, CO (challenge fire) | NIFC perimeter | IoU 0.882 | 0.527 | 0.934 ¹ | **0.895** ¹ |
-| **First Point 2026**, FL (challenge fire) | Reported 8,612 ac (no official polygon) | 10,252 ac (+19%) | 7,314 ac | 10,129 ac | **8,460 ac (-1.8%)** |
+| **First Point 2026**, FL (challenge fire) | Reported 8,612 ac (no official polygon) | 10,252 ac (+19%) | 7,314 ac | 10,129 ac | **8,455 ac (-1.8%)** |
 
 **Extra check on two more fires** (not part of the challenge; used to see whether the methods work beyond Pine Gulch):
 
@@ -208,7 +208,7 @@ line cyan) and a text summary with acres, IoU/F1 and warnings. See
 [envi/README_ENVI.md](envi/README_ENVI.md) for install and the ENVI Agent prompt.
 
 ENVI and Python agree on the same fires (IoU: Pine Gulch dNBR 0.884 in ENVI vs 0.882 in Python;
-First Point consensus 8,402 vs 8,460 acres).
+First Point consensus 8,402 vs 8,455 acres).
 
 ---
 

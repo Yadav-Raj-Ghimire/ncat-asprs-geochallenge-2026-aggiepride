@@ -4,8 +4,6 @@ Data-review figures for every fire (Sentinel-2 L2A, 20 m). Yellow dashed line = 
 
 ![All fires](00_overview_all_fires.jpg)
 
-> Note: the *Outputs* panels were made before the final cleaning and consensus step, so their acreages differ from the results table in the main README. Raw and Processing panels are current.
-
 Data inventory: [data_inventory.csv](data_inventory.csv)
 
 ## Panel key
@@ -14,7 +12,7 @@ Data inventory: [data_inventory.csv](data_inventory.csv)
 
 **Processed:** (a–b) NBR before/after · (c) offset-corrected dNBR · (d) dNBR histogram with Otsu threshold · (e) USGS severity classes · (f) water mask · (g) training labels · (h) burned pixels before cleaning.
 
-**Outputs:** perimeters from dNBR, LightGBM, Prithvi zero-shot and fine-tuned, and ENVI/IDL, plus probability maps and the official perimeter.
+**Outputs:** perimeters from dNBR, LightGBM, Prithvi zero-shot, the dNBR + Prithvi consensus and the ENVI Toolbox tool, plus probability maps and the official perimeter.
 
 ## By fire
 
