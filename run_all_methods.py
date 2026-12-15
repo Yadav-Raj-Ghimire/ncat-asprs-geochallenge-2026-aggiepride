@@ -19,7 +19,7 @@ skips steps that are already finished, so it is safe to start again after a cras
                            04_outputs/<fire>/maps/<fire>_methods_comparison.png
 Status of every step: 04_outputs/ALL_METHODS_STATUS.txt
 
-Options: --force (redo finished steps)  --skip-prithvi  --skip-finetune  --epochs 12
+
 """
 from __future__ import annotations
 
