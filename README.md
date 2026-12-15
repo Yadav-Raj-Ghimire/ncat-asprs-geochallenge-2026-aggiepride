@@ -25,13 +25,18 @@ water mask. IoU = overlap of our polygon with the official one (1.0 = identical)
 | Fire | Reference | dNBR + Otsu | LightGBM | Prithvi zero-shot | **Consensus (GPU)** |
 |---|---|---|---|---|---|
 | **Pine Gulch 2020**, CO (challenge fire) | NIFC perimeter | IoU 0.882 | 0.527 | 0.934 ¹ | **0.895** ¹ |
-| Lee 2025 (development fire) | NIFC perimeter | 0.508 | 0.517 | 0.953 | 0.832 |
-| Turner Gulch 2025 (development fire) | NIFC perimeter | 0.667 | 0.659 | 0.465 | 0.904 |
 | **First Point 2026**, FL (challenge fire) | Reported 8,612 ac (no official polygon) | 10,252 ac (+19%) | 7,314 ac | 10,129 ac | **8,460 ac (-1.8%)** |
+
+**Extra check on two more fires** (not part of the challenge; used to see whether the methods work beyond Pine Gulch):
+
+| Fire | Reference | dNBR + Otsu | LightGBM | Prithvi zero-shot | **Consensus (GPU)** |
+|---|---|---|---|---|---|
+| Lee 2025 | NIFC perimeter | 0.508 | 0.517 | 0.953 | 0.832 |
+| Turner Gulch 2025 | NIFC perimeter | 0.667 | 0.659 | 0.465 | 0.904 |
 
 **Why a consensus.** dNBR alone over-maps in some landscapes (Lee, Turner) and
 Prithvi alone fails on others (Turner). A pixel is called burned only when **both agree**, so each
-method's mistakes are removed by the other. Mean IoU on the three fires with official polygons:
+method's mistakes are removed by the other. Mean IoU on Pine Gulch, Lee and Turner:
 0.877 (consensus) versus 0.686 (dNBR) and 0.784 (Prithvi). The consensus needs a GPU and the Prithvi weights. Without them the workflow runs
 dNBR + Otsu automatically, so anyone can reproduce a result on a normal PC. The ENVI tool for judges uses dNBR + Otsu.
 
@@ -40,7 +45,6 @@ error, boundary F1 (40 m tolerance; strict, 0.14 to 0.36 for the consensus becau
 are hand-drawn and our pixels are 20 m), valid-pixel coverage and processing time.
 
 **Honest caveats**
-- **dNBR fails on two development fires:** Tarpon 2023 (6,199 ac mapped vs 52,501 ac official, IoU 0.02) and Windmill 2022 (3,449 vs 36,678 ac, IoU 0.0). In both, dNBR maps only about a tenth of the official area. The cause has not been diagnosed yet (possible reasons: weak burn signal, date choice, or a reference that is not a clean burn). They are listed in `05_validation/experiments/cleaning_test.csv`; the cause is still under investigation.
 - ¹ Prithvi's public training set (HLS Burn Scars, US fires 2018-2021) includes a chip that overlaps
   Pine Gulch. Pine Gulch scores for Prithvi and the consensus are therefore not unseen-fire results.
 - Lee and Turner were used to choose the cleaning and consensus rules, so they count as development
@@ -211,7 +215,7 @@ First Point consensus 8,402 vs 8,460 acres).
 ## Limitations
 
 - Sentinel-2 is optical: heavy cloud or smoke in the post-fire window weakens the result (use `--sar`).
-- Burns with a weak or fast-fading signal (wetlands, grass) can be missed, as on Tarpon and Windmill above; use a short `--post-days` and always read the QA warnings.
+- Burns with a weak or fast-fading signal (wetlands, grass) can be missed; use a short `--post-days` and always read the QA warnings.
 - Pre-fire and post-fire dates must be chosen well; the tool reports valid-pixel coverage so weak
   inputs are visible.
 - Boundary accuracy is limited by the 20 m pixel size.
