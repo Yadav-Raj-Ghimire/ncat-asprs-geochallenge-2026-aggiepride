@@ -189,5 +189,7 @@ def run(cfg, paths, method, threshold, log=print, out_dir=None):
     sdf = pd.DataFrame(rows)
     sdf["percent"] = 100 * sdf["acres"] / max(sdf["acres"].sum(), 1e-9)
     sdf.to_csv(out / f"{cfg['fire_id']}_severity_acres.csv", index=False)
-    log(f"  perimeter: {acres:,.0f} acres ({method}, threshold {threshold:.3f})")
+    inside = float(burned_only.sum() * px_ha * 2.47105)
+    log(f"  perimeter: {acres:,.0f} acres ({method}, threshold {threshold:.3f}); "
+        f"actually burned inside it {inside:,.0f} acres, unburned islands {acres - inside:,.0f} acres")
     return m, gdf, acres, valid

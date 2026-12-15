@@ -99,7 +99,9 @@ def map_fire(cfg, log, model_path=None):
     _step(log, "maps", maps.run, cfg, paths, gdf, log)
     summary = {"fire_id": cfg["fire_id"], "method": method, "threshold": thr,
                "dnbr_threshold": meta["dnbr_threshold"], "model": str(model_path or ""),
-               "mapped_acres": acres, "accuracy": acc, "accuracy_note": evaluate.NOTE,
+               "mapped_acres": acres,
+               "burned_acres_without_islands": (float(gdf["burned_acres_without_islands"].sum())
+                   if len(gdf) and "burned_acres_without_islands" in gdf else None), "accuracy": acc, "accuracy_note": evaluate.NOTE,
                "permanent_water_pct": meta.get("water_pct"),
                "optical_gap_pct": meta.get("optical_gap_pct"),
                "impact": impact, "run_at": datetime.now().isoformat(timespec="seconds")}
