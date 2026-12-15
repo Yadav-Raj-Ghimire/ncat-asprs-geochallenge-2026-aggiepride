@@ -1,7 +1,0 @@
-fire_id: _offline_test
-bbox: [-121.8327000936615, 39.73521333661439, -121.82147891832723, 39.7437395629511]
-pre_dates: "2024-06-01/2024-06-30"
-post_dates: "2024-09-01/2024-09-30"
-use_sar: true
-resolution: 20
-postprocess: {min_patch_ha: 0.1}

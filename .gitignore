@@ -24,3 +24,5 @@ data/
 lightning_logs/
 models/hls_burn_scars/
 *.tar.gz
+outputs/
+configs/_offline_test.yaml

@@ -113,7 +113,7 @@ python run_all_methods.py        # dNBR vs LightGBM vs Prithvi vs consensus, one
 | Severity | USGS dNBR classes (low, moderate-low, moderate-high, high) | Standard reporting |
 
 **Methods**
-- **Consensus (default):** dNBR burn (with seed-and-grow) AND Prithvi probability >= 0.5, then the
+- **Consensus (GPU, used automatically when a Prithvi map exists):** dNBR burn (with seed-and-grow) AND Prithvi probability >= 0.5, then the
   same cleaning (patches within 1 km of the main burn are kept).
 - **dNBR + Otsu:** no training, no GPU. Used automatically when no Prithvi map exists.
 - **LightGBM:** trained on 7 other fires with official perimeters (Utah and south Florida), scored
