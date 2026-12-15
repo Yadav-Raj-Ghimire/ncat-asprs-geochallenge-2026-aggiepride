@@ -82,13 +82,26 @@ def clean(mask, valid, px_ha, pcfg, px_m=None):
 
 
 def polygonize(mask, transform, crs, simplify_m):
+    """Raster mask -> one valid (Multi)Polygon.
+
+    Burn detection uses 8-neighbour connectivity, but the polygon is built with 4-neighbour
+    connectivity: two pixels that touch only at a corner become separate parts instead of one
+    ring that crosses itself (invalid in GIS overlays). The result is checked; if 20 m
+    simplification would make it invalid or change the area by more than 1 %, the unsimplified
+    polygon is delivered.
+    """
+    from shapely import make_valid
     geoms = [shape(g) for g, v in shapes(mask.astype("uint8"), mask=mask, transform=transform,
-                                         connectivity=8) if v == 1]
+                                         connectivity=4) if v == 1]
     if not geoms:
         return gpd.GeoDataFrame({"area_acres": []}, geometry=[], crs=crs)
     g = unary_union(geoms)
+    if not g.is_valid:
+        g = make_valid(g)
     if simplify_m > 0:
-        g = g.simplify(simplify_m, preserve_topology=True)
+        gs = g.simplify(simplify_m, preserve_topology=True)
+        if gs.is_valid and abs(gs.area - g.area) <= 0.01 * g.area:
+            g = gs
     gdf = gpd.GeoDataFrame(geometry=[g], crs=crs)
     gdf["area_ha"] = gdf.geometry.area / 10_000
     gdf["area_acres"] = gdf.geometry.area / ACRE_M2

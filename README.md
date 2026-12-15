@@ -11,7 +11,7 @@ returns a GIS-ready perimeter polygon, burn-severity classes, maps, and an accur
 |---|---|
 | **Input** | Fire name, bounding box (lon/lat), ignition and containment dates |
 | **Data** | Sentinel-2 L2A (optical), Sentinel-1 RTC (radar), ESA WorldCover. All free, streamed from Microsoft Planetary Computer |
-| **Methods** | **dNBR + Prithvi consensus (default)** · dNBR + Otsu (no GPU, no training) · LightGBM · Prithvi-EO-2.0 zero-shot (NASA/IBM) |
+| **Methods** | **dNBR + Otsu (default for any machine: CPU only, no training)** · dNBR + Prithvi consensus (best accuracy on our tests, needs GPU) · LightGBM · Prithvi-EO-2.0 zero-shot (NASA/IBM) |
 | **Output** | Perimeter (`.shp`, `.gpkg`, `.geojson`), acres by severity, 300 dpi maps, validation table |
 | **Runs on** | Windows / Linux / macOS, Python 3.11 (conda). GPU optional (Prithvi only) |
 
@@ -22,24 +22,25 @@ returns a GIS-ready perimeter polygon, burn-severity classes, maps, and an accur
 Validated against official NIFC perimeters. All methods use the same cleaning steps and the same
 water mask. IoU = overlap of our polygon with the official one (1.0 = identical).
 
-| Fire | Reference | dNBR + Otsu | LightGBM | Prithvi zero-shot | **Consensus (default)** |
+| Fire | Reference | dNBR + Otsu | LightGBM | Prithvi zero-shot | **Consensus (GPU)** |
 |---|---|---|---|---|---|
 | **Pine Gulch 2020**, CO (challenge fire) | NIFC perimeter | IoU 0.882 | 0.527 | 0.934 ¹ | **0.895** ¹ |
 | Lee 2025 (development fire) | NIFC perimeter | 0.508 | 0.517 | 0.953 | 0.832 |
 | Turner Gulch 2025 (development fire) | NIFC perimeter | 0.667 | 0.659 | 0.465 | 0.904 |
 | **First Point 2026**, FL (challenge fire) | Reported 8,612 ac (no official polygon) | 10,252 ac (+19%) | 7,314 ac | 10,129 ac | **8,460 ac (-1.8%)** |
 
-**Why the consensus is the default.** dNBR alone over-maps in some landscapes (Lee, Turner) and
+**Why a consensus.** dNBR alone over-maps in some landscapes (Lee, Turner) and
 Prithvi alone fails on others (Turner). A pixel is called burned only when **both agree**, so each
 method's mistakes are removed by the other. Mean IoU on the three fires with official polygons:
-0.877 (consensus) versus 0.686 (dNBR) and 0.784 (Prithvi). Without a GPU the workflow falls back
-to dNBR + Otsu automatically.
+0.877 (consensus) versus 0.686 (dNBR) and 0.784 (Prithvi). The consensus needs a GPU and the Prithvi weights. Without them the workflow runs
+dNBR + Otsu automatically, so anyone can reproduce a result on a normal PC. The ENVI tool for judges uses dNBR + Otsu.
 
 **Other metrics** (written to `05_validation/` for every fire): precision, recall, F1, acreage
 error, boundary F1 (40 m tolerance; strict, 0.14 to 0.36 for the consensus because official lines
 are hand-drawn and our pixels are 20 m), valid-pixel coverage and processing time.
 
 **Honest caveats**
+- **dNBR fails on two development fires:** Tarpon 2023 (6,199 ac mapped vs 52,501 ac official, IoU 0.02) and Windmill 2022 (3,449 vs 36,678 ac, IoU 0.0). The burn there is low-severity or recovers quickly, so the change signal is weak. They are listed in `05_validation/experiments/cleaning_test.csv`; the cause is still under investigation.
 - ¹ Prithvi's public training set (HLS Burn Scars, US fires 2018-2021) includes a chip that overlaps
   Pine Gulch. Pine Gulch scores for Prithvi and the consensus are therefore not unseen-fire results.
 - Lee and Turner were used to choose the cleaning and consensus rules, so they count as development
@@ -210,7 +211,7 @@ First Point consensus 8,402 vs 8,460 acres).
 ## Limitations
 
 - Sentinel-2 is optical: heavy cloud or smoke in the post-fire window weakens the result (use `--sar`).
-- Fast-recovering wetlands and grass fade quickly; use a short `--post-days`.
+- Low-severity burns, fast-recovering wetlands and grass fade quickly (see Tarpon and Windmill above); use a short `--post-days`. A low-signal fire can be missed, so always read the QA warnings.
 - Pre-fire and post-fire dates must be chosen well; the tool reports valid-pixel coverage so weak
   inputs are visible.
 - Boundary accuracy is limited by the 20 m pixel size.
