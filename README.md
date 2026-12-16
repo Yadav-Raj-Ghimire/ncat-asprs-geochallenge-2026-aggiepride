@@ -192,6 +192,16 @@ Source: [ibm-nasa-geospatial/Prithvi-EO-2.0-300M-BurnScars](https://huggingface.
 
 ---
 
+## Try it in ENVI in 2 minutes (judges start here)
+
+1. Download **[AggiePride_ENVI_tool.zip](https://github.com/Yadav-Raj-Ghimire/ncat-asprs-geochallenge-2026-aggiepride/releases/latest)** (tool + Pine Gulch and First Point sample images, 149 MB) and unzip it, e.g. to `C:\AggiePride`.
+2. In ENVI's IDL console: `.run C:\AggiePride\AggiePride_ENVI_tool\setup` and restart ENVI.
+3. **Toolbox → Extensions → AggiePride → Burn Perimeter From Images**: choose the sample pre- and post-fire images (and, optionally, the official perimeter) → **OK**.
+
+In about 10 seconds you get the burned area, the outer perimeter (shapefile), acres, burned vs unburned islands, severity, a map picture and, with a reference, IoU/F1. Expected with the Pine Gulch sample: about 125,260 acres, IoU 0.885 against NIFC. With NV5 ENVI Agent, ask: *"Run the AggiePride burn_from_images tool on pre.tif and post.tif and show the summary."*
+
+---
+
 ## ENVI integration (ENVI 6.3 / IDL 9.3)
 
 Folder [`envi/`](envi/README_ENVI.md), built on NV5's
