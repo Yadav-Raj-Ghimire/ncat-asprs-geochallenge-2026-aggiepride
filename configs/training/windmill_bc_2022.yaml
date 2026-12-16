@@ -7,6 +7,6 @@ post_dates: "2022-02-24/2022-03-25"
 max_cloud: 40
 use_sar: false          # optical-only training keeps every fire on the same features
 use_worldcover: false
-reference_perimeter: C:/Users/yrghimire/Chapter/conferences/asprs/asrps_geochallenge/01_data/reference/training/windmill_bc_2022_perimeter.geojson
+reference_perimeter: docs/perimeters/reference/training/windmill_bc_2022_perimeter.geojson
 impact_layers: {}
 extra_references: {}

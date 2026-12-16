@@ -134,11 +134,14 @@ def new_config(a, log):
 
 
 def expand(items):
-    """Windows cmd/PowerShell do not expand *.yaml - do it here. Files starting with _ skipped."""
+    """Windows cmd/PowerShell do not expand *.yaml - do it here. Files starting with _ are
+    skipped when they come from a wildcard; a file named explicitly is always used."""
     out = []
     for a in items or []:
-        hits = sorted(glob.glob(a)) if any(ch in a for ch in "*?[") else [a]
-        out += [h for h in hits if not Path(h).name.startswith("_")]
+        if any(ch in a for ch in "*?["):
+            out += [h for h in sorted(glob.glob(a)) if not Path(h).name.startswith("_")]
+        else:
+            out.append(a)
     return out
 
 

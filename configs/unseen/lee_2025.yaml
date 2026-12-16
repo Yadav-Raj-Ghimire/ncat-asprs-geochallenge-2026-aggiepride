@@ -7,6 +7,6 @@ post_dates: "2025-09-25/2025-10-31"
 max_cloud: 40
 use_sar: false
 use_worldcover: true
-reference_perimeter: C:/Users/yrghimire/Chapter/conferences/asprs/asrps_geochallenge/01_data/reference/unseen/lee_2025_perimeter.geojson
+reference_perimeter: docs/perimeters/reference/unseen/lee_2025_perimeter.geojson
 impact_layers: {}
 extra_references: {}

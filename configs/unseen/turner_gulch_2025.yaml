@@ -7,6 +7,6 @@ post_dates: "2025-09-05/2025-10-15"
 max_cloud: 40
 use_sar: false
 use_worldcover: true
-reference_perimeter: C:/Users/yrghimire/Chapter/conferences/asprs/asrps_geochallenge/01_data/reference/unseen/turner_gulch_2025_perimeter.geojson
+reference_perimeter: docs/perimeters/reference/unseen/turner_gulch_2025_perimeter.geojson
 impact_layers: {}
 extra_references: {}

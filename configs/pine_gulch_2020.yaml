@@ -10,7 +10,7 @@ max_cloud: 30
 use_sar: true
 use_worldcover: true
 # Official perimeter downloaded from NIFC WFIGS (OBJECTID 14396). Bounds -108.78..-108.30, 39.29..39.53
-reference_perimeter: 01_data/reference/pine_gulch_2020_perimeter.geojson   # NIFC WFIGS, 138,846 ac
+reference_perimeter: docs/perimeters/pine_gulch_2020_official_nifc.geojson   # NIFC WFIGS, ships with the repo
 reported_acres: 139007         # InciWeb final size
 extra_references: {}
 impact_layers: {}

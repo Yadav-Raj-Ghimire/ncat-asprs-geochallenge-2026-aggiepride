@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import sys
 from pathlib import Path
 
 import yaml
@@ -85,7 +86,14 @@ def load_config(path: str | Path) -> dict:
 
     cfg["_root"] = CODE_ROOT
     if cfg["reference_perimeter"]:
-        cfg["reference_perimeter"] = resolve(cfg["reference_perimeter"])
+        ref = resolve(cfg["reference_perimeter"])
+        if not ref.exists():
+            # A missing reference must not stop a mapping run (e.g. a fresh clone without the
+            # team data folder): map label-free and say clearly that no accuracy is computed.
+            print(f"WARNING {path.name}: reference_perimeter not found ({ref}); "
+                  "mapping without validation against an official perimeter", file=sys.stderr)
+            ref = None
+        cfg["reference_perimeter"] = ref
     for key in ("impact_layers", "extra_references"):
         cfg[key] = {k: resolve(v) for k, v in (cfg[key] or {}).items()}
     out = Path(cfg["output_dir"])
