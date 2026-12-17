@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AggiePride FireAI Assistant</title>
+  <meta name="description" content="Map wildfire burned area from pre- and post-fire Sentinel-2 imagery. NC A&T ASPRS Student Chapter, 2026 ASPRS / NV5 GeoAI Challenge.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23004684'/%3E%3Cpath d='M16 5c1 5 7 7 7 14a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 5 3 5-1-4 0-8 1-11z' fill='%23FDB927'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#FDB927"/><path d="M16 5c1 5 7 7 7 14a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 5 3 5-1-4 0-8 1-11z" fill="#004684"/></svg>
+      <div>
+        <h1>AggiePride FireAI Assistant</h1>
+        <p>Wildfire burned area from pre- and post-fire satellite imagery</p>
+      </div>
+    </div>
+    <div class="top-meta">
+      <span class="pill" id="apiStatus"><span class="dot"></span>Loading…</span>
+      <span class="org">NC A&amp;T ASPRS Student Chapter · 2026 ASPRS / NV5 GeoAI Challenge</span>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ============================ INPUT PANEL ============================ -->
+  <section class="panel inputs" aria-labelledby="inTitle">
+    <h2 id="inTitle">Map a fire</h2>
+
+    <form id="jobForm" novalidate>
+      <div class="tabs" role="tablist" aria-label="How to choose the fire">
+        <button type="button" role="tab" id="tabUpload" class="on" aria-selected="true" data-mode="upload">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Upload images</button>
+        <button type="button" role="tab" id="tabSearch" aria-selected="false" data-mode="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Find a fire</button>
+      </div>
+
+      <div id="modeSearch" hidden>
+        <div class="step">
+          <div class="step-head"><span class="num">1</span><span>Which fire?</span></div>
+          <div class="search-row">
+            <input type="text" id="fireQuery" placeholder="Fire name, e.g. Pine Gulch" autocomplete="off" aria-label="Fire name">
+            <button type="button" class="btn-secondary" id="fireSearchBtn">Search</button>
+          </div>
+          <p class="hint">Searches official US wildfire perimeters (NIFC, 2020 onward). Not listed? <a href="#" id="drawBoxLink">Draw a box on the map</a> and enter the dates.</p>
+          <ul class="fire-list" id="fireList"></ul>
+          <div class="fire-card" id="fireCard" hidden></div>
+        </div>
+        <div class="step">
+          <div class="step-head"><span class="num">2</span><span>Fire dates</span></div>
+          <div class="date-row">
+            <label>Ignition<input type="date" id="dStart"></label>
+            <label>Containment<input type="date" id="dEnd"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="wetArea"> Wetland or warm climate (shorter post-fire window, regrowth is fast)</label>
+          <p class="hint" id="boxNote">Your browser downloads Sentinel-2 itself from Microsoft Planetary Computer: the 4 clearest dates in the 45 days before ignition, and in the 40 days from 2 days after containment. This moves several hundred MB; on a typical connection a fire like Pine Gulch takes 5 to 10 minutes. Area limit about 6,000 km2.</p>
+        </div>
+      </div>
+
+      <div id="modeUpload">
+      <div class="step">
+        <div class="step-head"><span class="num">1</span><span>Pre-fire image</span></div>
+        <label class="drop" id="dropPre" tabindex="0">
+          <input type="file" id="preFile" accept=".tif,.tiff" hidden>
+          <canvas class="thumb" id="prevPre" width="320" height="200" hidden></canvas>
+          <div class="drop-empty">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <b>Drop a GeoTIFF</b> or click to browse
+            <small>Sentinel-2 L2A, 10 bands, before the fire</small>
+          </div>
+          <div class="file-meta" id="metaPre"></div>
+        </label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><span class="num">2</span><span>Post-fire image</span></div>
+        <label class="drop" id="dropPost" tabindex="0">
+          <input type="file" id="postFile" accept=".tif,.tiff" hidden>
+          <canvas class="thumb" id="prevPost" width="320" height="200" hidden></canvas>
+          <div class="drop-empty">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <b>Drop a GeoTIFF</b> or click to browse
+            <small>Same area, after the fire</small>
+          </div>
+          <div class="file-meta" id="metaPost"></div>
+        </label>
+      </div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><span class="num">3</span><span>Model</span></div>
+        <div class="select-wrap">
+          <select id="model" aria-describedby="modelNote"></select>
+        </div>
+        <p class="hint" id="modelNote"></p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><span class="num">4</span><span>Fire name <em>(optional)</em></span></div>
+        <input type="text" id="fireName" maxlength="40" placeholder="e.g. pine_gulch_2020" autocomplete="off">
+      </div>
+
+      <button type="submit" class="btn-primary" id="submitBtn" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.8 4 5.5 5.6 5.5 11a5.5 5.5 0 0 1-11 0c0-3 1.6-4.7 2.4-6.2 0 2.3.8 3.9 2.4 3.9-.8-3.1 0-6.2.7-8.7z"/></svg>
+        Map burned area
+      </button>
+      <p class="form-error" id="formError" role="alert"></p>
+    </form>
+
+    <div class="samples" id="samplesBox" hidden>
+      <div class="samples-head">No imagery at hand? Try a sample fire</div>
+      <div class="sample-list" id="sampleList"></div>
+    </div>
+
+    <details class="help">
+      <summary>What images does it need?</summary>
+      <ul>
+        <li>Two GeoTIFFs of the same area: one before and one after the fire.</li>
+        <li>Sentinel-2 Level-2A, 10 bands in this order: B02, B03, B04, B05, B06, B07, B08, B8A, B11, B12 (as in the AggiePride pipeline's <code>s2_pre.tif</code> / <code>s2_post.tif</code>).</li>
+        <li>Reflectance (0 to 1) or raw L2A digital numbers; both are handled. Clouds and no-data can be NaN or 0.</li>
+        <li>If the two images are on different grids, the post-fire image is resampled to the pre-fire grid.</li>
+        <li>Map projection in metres: UTM (WGS84 or NAD83) or CONUS Albers (EPSG:5070). Sentinel-2 from Planetary Computer is already UTM.</li>
+        <li>Everything is processed on your own computer, so very large images (above about 5,000 &times; 5,000 pixels) need a desktop browser.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ============================ RESULTS PANEL ============================ -->
+  <section class="panel results" aria-labelledby="resTitle">
+    <div class="results-head">
+      <h2 id="resTitle">Result</h2>
+      <div class="layer-ctl" id="layerCtl" hidden>
+        <div class="seg" role="group" aria-label="Background image">
+          <button type="button" data-bg="post" class="on">Post-fire</button>
+          <button type="button" data-bg="pre">Pre-fire</button>
+          <button type="button" data-bg="none">Basemap</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="showBurn" checked> Burned area</label>
+        <label class="toggle"><input type="checkbox" id="showPerim" checked> Perimeter</label>
+        <label class="opacity">Opacity <input type="range" id="opacity" min="0" max="100" value="85"></label>
+      </div>
+    </div>
+
+    <div class="map-wrap">
+      <div id="map" aria-label="Map of the result"></div>
+      <div class="map-legend" id="mapLegend" hidden></div>
+      <div class="overlay-state" id="idleState">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 50 26 22l10 14 6-8 14 22z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="46" cy="16" r="5" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+        <p>Upload a pre- and post-fire image, or find a fire by name, then press <b>Map burned area</b>.<br>The burned area appears here on the map.</p>
+      </div>
+      <div class="overlay-state running" id="runState" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <ol class="progress" id="progress"></ol>
+        <p class="elapsed" id="elapsed"></p>
+      </div>
+    </div>
+
+    <div id="resultBody" hidden>
+      <div class="stats">
+        <div class="stat hero">
+          <span class="label">Burned area</span>
+          <span class="value" id="stAcres">-</span>
+          <span class="unit">acres</span>
+          <span class="sub" id="stHa"></span>
+        </div>
+        <div class="stat"><span class="label">Model</span><span class="value sm" id="stModel">-</span></div>
+        <div class="stat"><span class="label">Threshold</span><span class="value sm" id="stThr">-</span></div>
+        <div class="stat"><span class="label">Perimeter parts</span><span class="value sm" id="stParts">-</span></div>
+        <div class="stat"><span class="label">Run time</span><span class="value sm" id="stTime">-</span></div>
+      </div>
+
+      <div class="card" id="valCard" hidden>
+        <h3>Accuracy against the official perimeter</h3>
+        <div class="val-grid" id="valGrid"></div>
+        <p class="hint" id="valNote"></p>
+      </div>
+
+      <div class="card">
+        <h3>Burn severity inside the perimeter</h3>
+        <div class="sev-bar" id="sevBar" role="img"></div>
+        <ul class="sev-legend" id="sevLegend"></ul>
+        <p class="hint">USGS dNBR severity classes (Key and Benson). Acres per class within the mapped burned area.</p>
+      </div>
+
+      <div class="card" id="lcCard" hidden>
+        <h3>What burned: land cover inside the burned area</h3>
+        <div class="lc-list" id="lcList"></div>
+        <p class="hint">ESA WorldCover 2021 (10 m), resampled to the 20 m map grid.</p>
+      </div>
+
+      <div class="card">
+        <h3>Before and after</h3>
+        <div class="compare" id="compare">
+          <img id="cmpAfter" alt="Post-fire image with burned area highlighted">
+          <div class="compare-top" id="cmpTopWrap"><img id="cmpBefore" alt="Pre-fire image"></div>
+          <div class="compare-handle" id="cmpHandle"><span></span></div>
+          <span class="cmp-tag left">Pre-fire</span><span class="cmp-tag right">Post-fire + burned area</span>
+          <input type="range" min="0" max="100" value="50" id="cmpRange" aria-label="Move the before/after divider">
+        </div>
+        <p class="hint">False colour (SWIR2, NIR, red): healthy vegetation is green, fresh burn scars are dark red-brown.</p>
+      </div>
+
+      <div class="card">
+        <h3>Downloads</h3>
+        <div class="downloads" id="downloads"></div>
+      </div>
+    </div>
+
+    <details class="card log" id="logBox" hidden>
+      <summary>Processing log</summary>
+      <pre id="logText"></pre>
+    </details>
+  </section>
+</main>
+
+<footer class="foot">
+  <div>Team <b>AggiePride</b>, North Carolina A&amp;T State University ASPRS Student Chapter.</div>
+  <div>Runs entirely in your browser: your images are not uploaded anywhere. Find a fire uses NIFC WFIGS official perimeters and ESA WorldCover. Processing: a JavaScript port of the
+    <a href="https://github.com/Yadav-Raj-Ghimire/ncat-asprs-geochallenge-2026-aggiepride">AggiePride burn-perimeter workflow</a>
+    (dNBR + Otsu, LightGBM; Prithvi-EO-2.0 for the samples), checked pixel for pixel against the Python version.
+    Imagery: Copernicus Sentinel-2 L2A via Microsoft Planetary Computer. Basemap: Esri, OpenStreetMap.</div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
